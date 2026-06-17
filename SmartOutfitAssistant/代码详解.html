@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>代码详解 — 智能穿搭助手</title>
+<style>
+  :root {
+    --bg: #1a1a2e;
+    --surface: #25253e;
+    --border: #3d3a5c;
+    --text: #dedae8;
+    --muted: #a09ab8;
+    --accent: #e1b05c;
+    --accent2: #6f9fd8;
+    --red: #e08888;
+    --green: #90dc8c;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.8;
+    padding: 40px 20px;
+  }
+  .container { max-width: 1100px; margin: 0 auto; }
+
+  h1 {
+    text-align: center; font-size: 2.4em; color: var(--accent);
+    margin-bottom: 8px; letter-spacing: 2px;
+  }
+  .subtitle { text-align: center; color: var(--muted); margin-bottom: 48px; font-size: 1.05em; }
+
+  h2 {
+    font-size: 1.6em; color: var(--accent); border-bottom: 2px solid var(--border);
+    padding-bottom: 6px; margin: 48px 0 20px;
+  }
+  h3 {
+    font-size: 1.25em; color: var(--accent2); margin: 32px 0 12px;
+  }
+  h4 { font-size: 1.05em; color: var(--text); margin: 20px 0 8px; }
+
+  p { margin: 8px 0; color: var(--muted); }
+  strong { color: var(--text); }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 24px 28px; margin: 20px 0;
+  }
+
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 0.95em; }
+  th, td {
+    border: 1px solid var(--border); padding: 10px 14px; text-align: left;
+  }
+  th { background: var(--surface); color: var(--accent); font-weight: 600; }
+  td { color: var(--muted); }
+  td:first-child { color: var(--text); font-family: "Consolas", "Courier New", monospace; font-size: 0.92em; }
+
+  .flow {
+    display: flex; flex-wrap: wrap; gap: 16px; justify-content: center;
+    margin: 20px 0;
+  }
+  .flow-node {
+    background: var(--surface); border: 2px solid var(--border);
+    border-radius: 10px; padding: 14px 22px; text-align: center;
+    min-width: 120px; font-size: 0.95em;
+  }
+  .flow-node.start { border-color: var(--green); }
+  .flow-node.end   { border-color: var(--red); }
+  .flow-node.proc  { border-color: var(--accent2); }
+  .flow-node.data  { border-color: var(--accent); }
+  .flow-arrow {
+    display: flex; align-items: center; color: var(--muted);
+    font-size: 1.4em; font-weight: bold;
+  }
+
+  code {
+    background: #18182a; color: var(--accent2); padding: 2px 7px;
+    border-radius: 4px; font-family: "Consolas", "Courier New", monospace;
+    font-size: 0.92em;
+  }
+  pre {
+    background: #18182a; border: 1px solid var(--border); border-radius: 8px;
+    padding: 18px 22px; overflow-x: auto; font-size: 0.88em;
+    line-height: 1.7; margin: 12px 0;
+  }
+  pre code { background: none; padding: 0; color: var(--text); }
+
+  .tag {
+    display: inline-block; padding: 2px 10px; border-radius: 12px;
+    font-size: 0.82em; font-weight: 600; margin: 0 4px;
+  }
+  .tag.struct  { background: #3a2e4a; color: #c9a0f0; }
+  .tag.enum    { background: #2e3a4a; color: #8ab4f8; }
+  .tag.func    { background: #2e4a3a; color: #8ad8a0; }
+  .tag.global  { background: #4a3a2e; color: #f0c080; }
+
+  .diagram {
+    background: #111122; border: 1px solid var(--border); border-radius: 10px;
+    padding: 20px; margin: 16px 0; overflow-x: auto;
+    font-family: "Consolas", "Courier New", monospace; font-size: 0.85em;
+    line-height: 1.6; white-space: pre; color: var(--text);
+  }
+
+  ul, ol { margin: 8px 0 8px 24px; color: var(--muted); }
+  li { margin: 4px 0; }
+  li strong { color: var(--text); }
+
+  .idx { columns: 2; column-gap: 32px; }
+  .idx a { color: var(--accent2); text-decoration: none; }
+  .idx a:hover { text-decoration: underline; }
+
+  .note {
+    background: #1e1e36; border-left: 3px solid var(--accent);
+    padding: 10px 16px; margin: 12px 0; border-radius: 0 8px 8px 0;
+    color: var(--muted); font-size: 0.93em;
+  }
+
+  footer {
+    text-align: center; color: var(--muted); margin-top: 60px;
+    padding-top: 24px; border-top: 1px solid var(--border); font-size: 0.88em;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+<h1>智能穿搭助手</h1>
+<p class="subtitle">代码架构 · 数据流 · 核心算法 · 关键函数与数据结构</p>
+
+<!-- ========== 目录 ========== -->
+<h2>目录</h2>
+<ol class="idx">
+  <li><a href="#sec-arch">项目架构总览</a></li>
+  <li><a href="#sec-dataflow">数据流</a></li>
+  <li><a href="#sec-types">核心数据结构 &amp; 全局变量</a></li>
+  <li><a href="#sec-matting">抠图算法</a></li>
+  <li><a href="#sec-color">色彩分析 &amp; 评分算法</a></li>
+  <li><a href="#sec-proportion">比例评分算法</a></li>
+  <li><a href="#sec-render">渲染管线 &amp; 缓存</a></li>
+  <li><a href="#sec-ui">UI 组件 &amp; 交互</a></li>
+  <li><a href="#sec-io">文件 I/O &amp; 持久化</a></li>
+  <li><a href="#sec-screens">页面逻辑</a></li>
+</ol>
+
+<!-- ========== 1. 项目架构 ========== -->
+<h2 id="sec-arch">1. 项目架构总览</h2>
+
+<div class="card">
+<h3>模块依赖关系</h3>
+<div class="diagram">
+main_graphics.cpp  (程序入口 / 主菜单 / 事件循环)
+    │
+    └── screens.h ─────────────────────────────────────┐
+            │                                          │
+            ├── ui_widgets.h  (按钮 / 标签 / 输入框)    │
+            ├── matting.h     (抠图 / 缓存渲染)         │
+            ├── scoring.h     (颜色分析 / 比例评分)      │
+            └── engine.h ──────────────────────────────┤
+                    │                                  │
+                    ├── types.h   (枚举 & 数据结构)     │
+                    ├── file_io.cpp (文本文件读写)       │
+                    └── utils.cpp   (安全校验 / 枚举转字符串)
+</div>
+</div>
+
+<div class="card">
+<h3>文件清单与职责</h3>
+<table>
+  <tr><th>文件</th><th>职责</th></tr>
+  <tr><td>types.h</td><td>所有枚举、结构体定义 + 全局数据 extern 声明</td></tr>
+  <tr><td>engine.h</td><td>文件 I/O 函数声明、枚举工具函数声明、路径处理</td></tr>
+  <tr><td>file_io.cpp</td><td>衣柜数据 / 搭配记录的加载、保存、删除；穿着次数计算</td></tr>
+  <tr><td>utils.cpp</td><td>随机数初始化、字段安全校验、枚举→字符串转换</td></tr>
+  <tr><td>scoring.h</td><td>WardrobeOutfitSelection 结构体、评分函数声明、选择辅助函数</td></tr>
+  <tr><td>scoring.cpp</td><td>RGB↔HSL 转换、主色调提取、颜色协调度 / 比例评分、评分条绘制</td></tr>
+  <tr><td>matting.h</td><td>CachedWardrobeRender 结构体、抠图策略结构体、缓存渲染接口</td></tr>
+  <tr><td>matting.cpp</td><td>Sobel 边缘检测、背景色估计、区域生长抠图、连通分量保留、裤装腿部分离、缓存式渲染</td></tr>
+  <tr><td>graphics_core.h/.cpp</td><td>窗口常量、颜色常量、UTF-8↔宽字符转换、文字绘制、渐变背景</td></tr>
+  <tr><td>ui_widgets.h/.cpp</td><td>圆角按钮、选项标签、输入框、消息弹窗、确认对话框、图片选择、菜单选择</td></tr>
+  <tr><td>screens.h/.cpp</td><td>四个页面：衣柜管理、穿搭预览、搭配历史、数据分析</td></tr>
+  <tr><td>main_graphics.cpp</td><td>WinMain 入口、DPI 缩放、主菜单界面与事件分发</td></tr>
+  <tr><td>CMakeLists.txt</td><td>CMake 构建配置</td></tr>
+</table>
+</div>
+
+<!-- ========== 2. 数据流 ========== -->
+<h2 id="sec-dataflow">2. 数据流</h2>
+
+<h3>2.1 启动加载流程</h3>
+<div class="diagram">
+WinMain()
+  │
+  ├─ SetDataDirectory(exe所在目录)          // 设定数据目录
+  ├─ LoadRecordFromFile()                  // 读取 wear_record.txt → allRecord
+  ├─ LoadWardrobeFromFile()                // 读取 wardrobe_items.txt → allWardrobeItems
+  └─ ComputeWardrobeWearCounts()           // 遍历 allRecord，为每件衣物累加 wearCount
+         │
+         └─ 进入主菜单事件循环 DrawMainMenu() → getmessage() 循环
+</div>
+
+<h3>2.2 添加衣物流程</h3>
+<div class="diagram">
+主菜单 → 点击 "电子衣柜" → GraphicsWardrobe()
+  → 点击 "添加衣物" → AddWardrobeItem()
+      │
+      ├─ 用户选择图片   → SelectImageFile() → 转为相对路径
+      ├─ 用户填写尺寸   → 校验范围 (鞋子20-55, 其他10-300)
+      ├─ 用户点击确认   → SaveWardrobeItem(item)
+      │                    ├─ ValidateWardrobeItem() 校验
+      │                    ├─ 追加写入 wardrobe_items.txt
+      │                    └─ allWardrobeItems.push_back(item)
+      └─ 返回衣柜页面，刷新显示
+</div>
+
+<h3>2.3 穿搭组合流程</h3>
+<div class="diagram">
+主菜单 → 点击 "生成穿搭" → 检查 allWardrobeItems 非空
+  │
+  └─ ApplyWardrobeToMatch()                // 自动填入每个品类的第一件衣物
+       │
+       └─ GraphicsShowOutfit(res, selection)
+            │  循环:
+            ├─ DrawWardrobeOutfitPreview()  // 四张卡片 (上衣/外套/下装/鞋子)
+            ├─ DrawScoreBar()              // 比例分 + 色彩分 → 综合分
+            ├─ 用户点击 "更换" → ChooseOutfitItem()
+            │     └─ SelectMenu(该品类所有衣物名称) → 更新 selection 索引
+            ├─ 用户点击 "保存搭配" → SaveOneRecord()
+            │     ├─ 写入 wear_record.txt
+            │     ├─ allRecord.push_back(rec)
+            │     └─ 更新对应衣物的 wearCount
+            └─ 用户点击 "返回" → 回主菜单
+</div>
+
+<h3>2.4 数据存储格式</h3>
+<div class="card">
+<h4>wardrobe_items.txt — 衣柜数据</h4>
+<pre><code>&lt;名称&gt;|&lt;图片路径&gt;|&lt;品类&gt;|&lt;尺寸1&gt;|&lt;尺寸2&gt;|&lt;尺寸3&gt;|&lt;尺寸4&gt;|1|&lt;开襟方式&gt;|&lt;价格&gt;
+
+品类: 0=上装 1=裤装 2=鞋子 3=外套
+开襟方式: 0=无 1=开衫V领 2=西装 3=拉链 4=卫衣半拉链</code></pre>
+
+<h4>wear_record.txt — 搭配记录</h4>
+<pre><code>&lt;记录名&gt;|&lt;日期&gt;|&lt;性别&gt;|&lt;季节&gt;|&lt;风格&gt;|&lt;上装&gt;|&lt;裤装&gt;|&lt;外套&gt;|&lt;鞋子&gt;</code></pre>
+</div>
+
+<!-- ========== 3. 核心数据结构 ========== -->
+<h2 id="sec-types">3. 核心数据结构 &amp; 全局变量</h2>
+
+<h3>3.1 枚举类型</h3>
+<table>
+  <tr><th>枚举</th><th>值</th><th>说明</th></tr>
+  <tr><td>WardrobeCategory</td><td>WARDROBE_TOP=0, WARDROBE_BOTTOM=1, WARDROBE_SHOES=2, WARDROBE_COAT=3</td><td>衣物四品类</td></tr>
+  <tr><td>OuterwearOpeningStyle</td><td>OPENING_NONE=0, OPENING_CARDIGAN=1, OPENING_BLAZER=2, OPENING_ZIPUP=3, OPENING_HOODIE=4</td><td>外套开襟方式（仅 WARDROBE_COAT 使用）</td></tr>
+  <tr><td>OutfitAction</td><td>SAVED, BACK</td><td>穿搭页面的返回值</td></tr>
+</table>
+
+<h3>3.2 结构体</h3>
+<div class="card">
+<h4><span class="tag struct">WardrobeItem</span> — 衣物实体</h4>
+<table>
+  <tr><th>字段</th><th>类型</th><th>说明</th></tr>
+  <tr><td>name</td><td>string</td><td>衣物名称（唯一标识，用于搭配记录匹配）</td></tr>
+  <tr><td>imagePath</td><td>string</td><td>图片相对/绝对路径</td></tr>
+  <tr><td>category</td><td>WardrobeCategory</td><td>品类</td></tr>
+  <tr><td>measurement1-4</td><td>int</td><td>尺寸值（cm），含义随品类变化</td></tr>
+  <tr><td>openingStyle</td><td>int</td><td>开襟方式（仅外套有效）</td></tr>
+  <tr><td>price</td><td>double</td><td>购入价格</td></tr>
+  <tr><td>wearCount</td><td>int</td><td>穿着次数（由搭配记录计算，不持久化）</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h4><span class="tag struct">RecordItem</span> — 搭配记录</h4>
+<table>
+  <tr><th>字段</th><th>类型</th><th>说明</th></tr>
+  <tr><td>name</td><td>string</td><td>记录名（固定 "电子衣柜"）</td></tr>
+  <tr><td>date</td><td>string</td><td>保存时间戳 "YYYY-MM-DD HH:MM:SS"</td></tr>
+  <tr><td>gender / season</td><td>string</td><td>固定 "-"</td></tr>
+  <tr><td>style</td><td>string</td><td>固定 "衣柜搭配"</td></tr>
+  <tr><td>top / bottom / coat / shoe</td><td>string</td><td>各品类衣物名称（空串表示未选）</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h4><span class="tag struct">WardrobeOutfitSelection</span> — 当前搭配选择</h4>
+<pre><code>struct WardrobeOutfitSelection {
+    int top = -1;     // allWardrobeItems 中的索引，-1 表示未选
+    int bottom = -1;
+    int coat = -1;
+    int shoes = -1;
+};</code></pre>
+<p>这个结构体是穿搭页面的核心状态，存储用户在四个品类中分别选了哪件衣物（用全局数组索引表示）。辅助函数 <code>SelectedWardrobeItem()</code> 将索引转为 <code>WardrobeItem*</code> 指针。</p>
+</div>
+
+<div class="card">
+<h4><span class="tag struct">CachedWardrobeRender</span> — 渲染缓存</h4>
+<pre><code>struct CachedWardrobeRender {
+    string imagePath;                   // 源图片路径（缓存键）
+    WardrobeCategory category;          // 品类（缓存键）
+    int boxWidth, boxHeight;            // 目标区域尺寸（缓存键）
+    int drawWidth, drawHeight;          // 实际绘制尺寸
+    int offsetX, offsetY;               // 居中偏移
+    unique_ptr&lt;IMAGE&gt; image;            // 抠图后的像素数据
+    vector&lt;unsigned char&gt; foregroundMask; // 前景蒙版（1=前景, 0=透明）
+};</code></pre>
+<p>全局缓存 <code>wardrobeRenderCache</code> 避免每次绘制都重新执行抠图算法。同一图片+品类+尺寸只抠一次。</p>
+</div>
+
+<div class="card">
+<h4><span class="tag struct">MattingStrategy</span> — 抠图策略参数</h4>
+<pre><code>struct MattingStrategy {
+    int seedDistance;       // 种子像素颜色距离阈值 (56)
+    int directDistance;     // 直接扩展颜色距离阈值 (52)
+    int adaptiveDistance;   // 自适应扩展颜色距离阈值 (108)
+    int localDistance;      // 局部相邻像素距离阈值 (36)
+    int componentsToKeep;   // 保留的连通分量数 (2)
+    int edgeThreshold;      // Sobel 边缘阻断阈值 (55)
+};</code></pre>
+</div>
+
+<h3>3.3 全局变量</h3>
+<table>
+  <tr><th>变量</th><th>类型</th><th>定义位置</th><th>说明</th></tr>
+  <tr><td>allWardrobeItems</td><td>vector&lt;WardrobeItem&gt;</td><td>file_io.cpp</td><td>所有衣物，程序运行期间的核心数据</td></tr>
+  <tr><td>allRecord</td><td>vector&lt;RecordItem&gt;</td><td>file_io.cpp</td><td>所有搭配历史记录</td></tr>
+  <tr><td>wardrobeRenderCache</td><td>vector&lt;CachedWardrobeRender&gt;</td><td>matting.cpp</td><td>抠图渲染缓存</td></tr>
+  <tr><td>hoverBtn</td><td>int</td><td>screens.cpp</td><td>当前鼠标悬停的按钮索引</td></tr>
+  <tr><td>uiScale</td><td>double</td><td>graphics_core.cpp</td><td>DPI 缩放因子 (1.0~2.1)</td></tr>
+</table>
+
+<!-- ========== 4. 抠图算法 ========== -->
+<h2 id="sec-matting">4. 抠图算法</h2>
+
+<div class="card">
+<h3>4.1 算法总览</h3>
+<p>抠图的核心是 <code>BuildBackgroundMask()</code> 函数，输入衣物图片像素数据，输出一个二值蒙版（0=前景/衣物, 1=背景/移除）。流程如下：</p>
+<div class="diagram">
+BuildBackgroundMask(pixels, width, height, category)
+  │
+  ├─ ① EstimateBorderBackground()
+  │     采样图片四边像素 → 量化到 16³ bins → 取出现次数最多的颜色
+  │     → 得到背景代表色 background
+  │
+  ├─ ② StrategyForCategory(category, background)
+  │     返回 MattingStrategy{56, 52, 108, 36, 2, 55}
+  │
+  ├─ ③ ComputeGradientMagnitude(pixels, width, height)
+  │     Sobel 算子计算每个像素的梯度幅值 → 用于阻断区域生长越过边缘
+  │
+  ├─ ④ 种子播种 (Flood-fill seeding)
+  │     遍历四条边上的每个像素
+  │     if 像素颜色距离 ≤ seedDistance(56) → 标记为背景种子 → 入队
+  │
+  ├─ ⑤ 区域生长 (Flood-fill expansion)
+  │     while 队列非空:
+  │       取队首像素，检查四邻域
+  │       if 梯度 ≥ edgeThreshold(55) → 跳过 (碰到边缘)
+  │       if 颜色距离 ≤ directDistance(52) ||
+  │          (颜色距离 ≤ adaptiveDistance(108) && 局部距离 ≤ localDistance(36))
+  │          → 标记为背景 → 入队
+  │
+  ├─ ⑥ 有效性检查
+  │     背景像素占比 &lt; 8% 或 &gt; 98.5% → 抠图失败，退回原始图片
+  │
+  ├─ ⑦ KeepGarmentComponents()
+  │     BFS 找出所有前景连通分量 → 按面积+中心位置排序
+  │     只保留前 2 个最大的分量，其余标记为背景
+  │
+  └─ ⑧ RemoveCategoryArtifacts()  [仅裤装]
+        分析裤子轮廓 → 分叉检测 (crotchStart 位置)
+        上半部: 取主轮廓+桥接合并 → 单连通区域
+        下半部: 左右分腿 → 保留左腿+右腿的独立连通区域
+        对边缘做中值平滑
+</div>
+</div>
+
+<h3>4.2 关键函数</h3>
+
+<h4>EstimateBorderBackground()</h4>
+<div class="card">
+<p>采样图片<strong>四条边</strong>（上边、下边、左边、右边）的所有像素。将每个像素的 RGB 量化到 16 级（16×16×16=4096 bins），统计每种颜色出现的频率。取频率最高的 bin 的颜色平均值作为背景色。</p>
+<p><strong>策略意义：</strong>衣物照片通常是人物穿着衣物站在纯色背景前拍摄，四边像素大概率是背景而非衣物。</p>
+</div>
+
+<h4>ComputeGradientMagnitude() — Sobel 边缘检测</h4>
+<div class="card">
+<p>对每个像素计算灰度值（加权公式：<code>R*299 + G*587 + B*114</code>），然后用 Sobel 算子计算 x 和 y 方向的梯度：</p>
+<pre><code>Gx = [-1  0  +1]    Gy = [-1 -2 -1]
+     [-2  0  +2]         [ 0  0  0]
+     [-1  0  +1]         [+1 +2 +1]
+
+magnitude = sqrt(Gx² + Gy²)</code></pre>
+<p>梯度图用于在区域生长时<strong>阻断生长</strong>——当生长到梯度幅值 ≥55 的像素时停止，防止背景色渗透到衣物内部。</p>
+</div>
+
+<h4>KeepGarmentComponents() — 连通分量保留</h4>
+<div class="card">
+<p>抠图后的蒙版可能包含多个前景"碎块"。该函数用 BFS 找出所有连通的前景区域，然后按<strong>面积 × 1000000 + 中心偏移奖励</strong> 排序，只保留前 N 个（默认为 2）。排序策略确保优先保留面积大且靠近画面中心的分量。</p>
+</div>
+
+<h4>RemoveCategoryArtifacts() — 裤装腿部分离</h4>
+<div class="card">
+<p><strong>仅对裤装品类执行。</strong>核心逻辑：</p>
+<ol>
+  <li>沿着画面中轴线 (centerX) 从上到下扫描，检测"空隙行"——连续 8 行在中轴位置都是背景像素 → 判定为<strong>裤裆起始位置</strong> (crotchStart)</li>
+  <li><strong>裆部以上</strong>：取所有前景连通段，做桥接合并（间距 ≤ garmentWidth/9 的线段合并为一个轮廓），保留最大的连续区域</li>
+  <li><strong>裆部以下</strong>：将中轴线左右两侧分别处理，左半部分保留左腿轮廓，右半部分保留右腿轮廓</li>
+  <li>对轮廓内/外边缘做 19 行窗口的<strong>中值平滑</strong>，消除锯齿</li>
+</ol>
+</div>
+
+<h3>4.3 缓存渲染管线</h3>
+<div class="diagram">
+DrawWardrobeImage(imagePath, category, x, y, width, height)
+  │
+  ├─ FindCachedWardrobeRender()  → 命中缓存? → BlitCachedWardrobeRender() → done
+  │
+  └─ BuildCachedWardrobeRender()
+       │
+       ├─ loadimage() 加载原始图片
+       ├─ BuildBackgroundMask() → 得到蒙版
+       │
+       ├─ [抠图成功] 裁剪前景包围盒 + margin → 等比缩放至目标区域
+       │   → 创建 IMAGE(drawWidth, drawHeight)
+       │   → 逐像素拷贝前景（蒙版=0 的像素）到新 IMAGE
+       │   → foregroundMask 标记每个像素是否为前景
+       │
+       └─ [抠图失败] 直接缩放全图，foregroundMask 全为 1
+            │
+            └─ 存入 wardrobeRenderCache
+
+BlitCachedWardrobeRender(cached, x, y)
+  │
+  ├─ getimage() 抓取目标位置的现有画面
+  └─ 逐像素: if foregroundMask[i]==1 → 用缓存像素替换 → putimage() 写回
+</div>
+
+<!-- ========== 5. 色彩分析 ========== -->
+<h2 id="sec-color">5. 色彩分析 &amp; 评分算法</h2>
+
+<h3>5.1 RGB → HSL 转换</h3>
+<div class="card">
+<p><code>RgbToHsl(rgb, h, s, l)</code> 将 0-255 RGB 归一化到 0-1，然后：</p>
+<pre><code>max = max(r,g,b)  min = min(r,g,b)
+L = (max + min) / 2
+
+if max == min: H = S = 0  (灰色)
+
+d = max - min
+S = L > 0.5 ? d/(2-max-min) : d/(max+min)
+
+H = max==r ? (g-b)/d + (g&lt;b?6:0) :
+    max==g ? (b-r)/d + 2 :
+             (r-g)/d + 4
+H /= 6   → 输出 0~1</code></pre>
+<p>HSL 空间比 RGB 更适合描述颜色感知：H(色相)、S(饱和度)、L(亮度) 分别对应人眼对颜色的直观感受。</p>
+</div>
+
+<h3>5.2 主色调提取</h3>
+<div class="card">
+<p><code>ExtractDominantColor(imagePath)</code> — 加载图片后，<strong>采样画面中央 60% 区域</strong>（排除边缘的1/5），步长为 min(w,h)/25，计算所有采样像素的 RGB 均值，作为该衣物的主色调。</p>
+<div class="note"><strong>设计意图：</strong>排除边缘避免了背景干扰，画面中央通常是衣物的主体部分。大步长采样牺牲精度换取速度。</div>
+</div>
+
+<h3>5.3 两色协调度评分</h3>
+<div class="card">
+<p><code>ColorHarmony(c1, c2)</code> 返回 0-100 的协调度分数。核心逻辑基于色相距离 (hueDist)、饱和度、亮度差的组合判断：</p>
+<table>
+  <tr><th>场景</th><th>规则</th><th>分数区间</th></tr>
+  <tr><td>双无彩色（黑白灰）</td><td>亮度差 &gt;0.55→95分，&gt;0.25→82分</td><td>65-95</td></tr>
+  <tr><td>单无彩色 + 有彩色</td><td>亮度差越大分越高，饱和度越高越稳定</td><td>74-94</td></tr>
+  <tr><td>同色系 (&lt;12°)</td><td>饱和度比 &gt;0.65 且亮度差 &gt;0.20→93分<br>否则按亮度和饱和度的差异调整</td><td>72-96</td></tr>
+  <tr><td>邻近色 (12-40°)</td><td>基础 90 分 + 亮度差/饱和度调节</td><td>82-93</td></tr>
+  <tr><td>类似色 (40-75°)</td><td>基础 78 分 + 亮度差/饱和度调节</td><td>68-86</td></tr>
+  <tr><td>对比色 (75-120°)</td><td>亮度差加分，低饱和度加分</td><td>灵活</td></tr>
+  <tr><td>中差色 (120-150°)</td><td>基础 82 分 ± 调节</td><td>74-90</td></tr>
+  <tr><td>互补色 (&gt;150°)</td><td>基础 88 分，高饱和扣分</td><td>78-96</td></tr>
+</table>
+<p>最后全局调整：亮度差 &gt;0.50 +4分，亮度差 &lt;0.08 -6分。最终钳制在 20-100。</p>
+</div>
+
+<h3>5.4 穿搭色彩总评分</h3>
+<div class="card">
+<p><code>CalculateColorScore(selection)</code> 对当前搭配中所有已选衣物做两两色彩协调度评分，按品类<strong>加权求和</strong>：</p>
+<table>
+  <tr><th>配对</th><th>权重</th><th>原因</th></tr>
+  <tr><td>上衣 ↔ 下装</td><td>3</td><td>视觉最近、最关键</td></tr>
+  <tr><td>涉及外套的配对</td><td>2</td><td>外套覆盖面积大</td></tr>
+  <tr><td>其他配对（如鞋子）</td><td>1</td><td>影响较小</td></tr>
+</table>
+<pre><code>加权平均分 = Σ(ColorHarmony(cᵢ,cⱼ) × weightᵢⱼ) / Σ(weightᵢⱼ)
+
+额外调节:
+  - 色相跨度 &lt;40° (同色系) → +5
+  - 色相跨度 &gt;150° (强对比) → +3
+  - 3件以上且平均饱和 &gt;0.75 → -6 (过于鲜艳)
+  - 饱和度极差 &gt;0.40 → +3 (有层次)</code></pre>
+</div>
+
+<!-- ========== 6. 比例评分 ========== -->
+<h2 id="sec-proportion">6. 比例评分算法</h2>
+
+<div class="card">
+<p><code>CalculateProportionScore(selection)</code> 返回 0-100 分。需要至少选了上衣+下装，否则返回 -1。</p>
+
+<h4>6.1 上下装比例（核心）</h4>
+<pre><code>ratio = 上衣衣长 / 下装裤长
+目标比例 = 0.667 (黄金三分比)
+
+|ratio - 0.667| ≤ 0.07  → +22分  (极佳)
+                ≤ 0.15  → +12分  (良好)
+                ≤ 0.22  → +0分   (尚可)
+                > 0.22  → -12分  (失调)</code></pre>
+<div class="note"><strong>为什么是 0.667：</strong>在穿搭美学中，上装下摆到腰线 vs 腰线到脚踝的理想比例约为 2:3，即上衣占 40%、下装占 60%。0.667 = 40/60 的倒数（上/下）。</div>
+
+<h4>6.2 外套长度</h4>
+<pre><code>外套 &gt; 上衣 + 8cm  → +12  (长外套显层次)
+外套 &gt; 上衣        → +6
+外套 ≈ 上衣 ±6cm   → +0
+外套 &lt; 上衣 - 6cm  → -8   (短外套压比例)
+无外套              → +5   (不加分不扣分)</code></pre>
+
+<h4>6.3 鞋子比例</h4>
+<pre><code>鞋码 / 裤长 ∈ (0.10, 0.35)  → +6  (鞋裤比例协调)
+否则                          → -3</code></pre>
+
+<p>三项累加后钳制到 0-100。</p>
+</div>
+
+<!-- ========== 7. 渲染管线 ========== -->
+<h2 id="sec-render">7. 渲染管线 &amp; 评分条</h2>
+
+<h3>7.1 渐变背景</h3>
+<div class="card">
+<p><code>DrawGradientBackground()</code> 逐行绘制从 RGB(25,25,45) 到 RGB(55,35,75) 的垂直线性渐变，并在避开 UI 元素的区域随机散布 30 颗"星星"（用 "*" 字符模拟）。</p>
+</div>
+
+<h3>7.2 评分条</h3>
+<div class="card">
+<p><code>DrawScoreBar(selection)</code> 在穿搭预览页面底部绘制一条三栏评分条：</p>
+<table>
+  <tr><th>栏位</th><th>内容</th><th>颜色规则</th></tr>
+  <tr><td>综合 (左)</td><td>(比例分 + 色彩分) / 2</td><td>≥78 绿 / ≥55 金黄 / &lt;55 暖红</td></tr>
+  <tr><td>比例 (中)</td><td>分数 + 星级 + 进度条</td><td>同综合</td></tr>
+  <tr><td>色彩 (右)</td><td>分数 + 星级 + 进度条</td><td>同综合</td></tr>
+</table>
+<pre><code>分数 → 星级映射:  ≥90 ★★★★★  ≥78 ★★★★  ≥62 ★★★  ≥45 ★★  else ★
+分数 → 颜色映射:  ≥78 绿(144,220,140)  ≥55 金黄(225,176,92)  else 暖红(220,130,110)</code></pre>
+</div>
+
+<!-- ========== 8. UI 组件 ========== -->
+<h2 id="sec-ui">8. UI 组件 &amp; 交互</h2>
+
+<h3>8.1 组件清单</h3>
+<table>
+  <tr><th>函数</th><th>说明</th></tr>
+  <tr><td>DrawRoundedButton(x,y,w,h,text,isHover)</td><td>圆角按钮，hover 时变亮（紫色→淡紫+金色边框），带阴影层</td></tr>
+  <tr><td>DrawOptionChip(x,y,w,h,text,selected,hovered)</td><td>选项标签，选中时变金色，hover 变亮紫</td></tr>
+  <tr><td>DrawInputField(x,y,w,h,value,focused)</td><td>文本输入框，聚焦时金色边框+光标闪烁</td></tr>
+  <tr><td>ShowMessage(msg)</td><td>模态消息弹窗，自动换行（最多3行），点击或按键关闭</td></tr>
+  <tr><td>ConfirmAction(msg, label)</td><td>确认对话框，两个按钮 + 键盘快捷键（回车确认/Esc取消）</td></tr>
+  <tr><td>SelectImageFile()</td><td>调用 Windows 原生文件选择对话框，筛选图片格式</td></tr>
+  <tr><td>SelectMenu(options, title)</td><td>垂直按钮列表选择菜单，支持鼠标悬停和数字键快捷选择</td></tr>
+  <tr><td>WaitForDismiss()</td><td>阻塞等待鼠标点击或按键</td></tr>
+</table>
+
+<h3>8.2 DPI 缩放</h3>
+<div class="card">
+<p>程序在 WinMain 中通过 <code>SetProcessDPIAware</code> 禁用系统自动缩放，然后自行计算缩放因子：</p>
+<pre><code>scale = min(屏幕工作区高度×0.8 / 768, 屏幕工作区宽度×0.8 / 1024)
+钳制在 [1.0, 2.1]
+
+actualWindowWidth  = 1024 × scale
+actualWindowHeight = 768 × scale</code></pre>
+<p>所有鼠标坐标通过 <code>LogicalMouseX/Y()</code> 从物理坐标反算回逻辑坐标（1024×768），渲染时通过 <code>setaspectratio()</code> 缩放。</p>
+</div>
+
+<!-- ========== 9. 文件 I/O ========== -->
+<h2 id="sec-io">9. 文件 I/O &amp; 持久化</h2>
+
+<h3>9.1 数据目录</h3>
+<div class="card">
+<p><code>SetDataDirectory(directory)</code> 将数据目录设为 exe 所在目录。后续所有 <code>wardrobe_items.txt</code> 和 <code>wear_record.txt</code> 的读写都在此目录下进行。</p>
+</div>
+
+<h3>9.2 路径处理</h3>
+<table>
+  <tr><th>函数</th><th>逻辑</th></tr>
+  <tr><td>ResolveImagePath(storedPath)</td><td>绝对路径存在→直接用；绝对路径失效→用文件名在 dataDirectory 及子目录查找；相对路径→对 dataDirectory 解析</td></tr>
+  <tr><td>MakePathRelative(absolutePath)</td><td>尝试计算相对 dataDirectory 的路径，失败则返回原路径</td></tr>
+</table>
+
+<h3>9.3 数据一致性</h3>
+<div class="card">
+<p><strong>SaveOneRecord()</strong> 保存搭配记录时做三件事：</p>
+<ol>
+  <li>追加写入 <code>wear_record.txt</code></li>
+  <li>追加到内存 <code>allRecord</code></li>
+  <li><strong>立即更新</strong>对应衣物的 <code>wearCount</code>（按名称匹配）</li>
+</ol>
+
+<p><strong>ComputeWardrobeWearCounts()</strong> 在启动时调用，先清零所有衣物的 wearCount，再遍历所有历史记录按名称匹配累加。这确保了即使手动编辑了记录文件，重启后统计数据也能保持一致。</p>
+
+<p><strong>RemoveWardrobeItem()</strong> 采用安全的三文件策略：</p>
+<pre><code>1. 写入临时文件 (wardrobe_items.tmp) — 跳过要删除的那行
+2. 原文件重命名为 .bak 备份
+3. 临时文件重命名为正式文件名
+4. 删除 .bak
+任何步骤失败都有恢复路径</code></pre>
+</div>
+
+<h3>9.4 安全校验</h3>
+<div class="card">
+<p><code>IsSafeRecordField(value)</code> 检查字符串不含 <code>|</code>、<code>\n</code>、<code>\r</code>，防止破坏管道符分隔的文件格式。</p>
+<p><code>ValidateWardrobeItem(item)</code> 校验名称/路径非空且无非法字符，品类枚举有效，鞋子鞋码 20-55，其他尺寸 10-300。</p>
+</div>
+
+<!-- ========== 10. 页面逻辑 ========== -->
+<h2 id="sec-screens">10. 页面逻辑</h2>
+
+<h3>10.1 主菜单 (main_graphics.cpp)</h3>
+<div class="card">
+<p>左侧品牌标语 + 功能标签，右侧五个按钮（生成穿搭 / 电子衣柜 / 搭配历史 / 数据分析 / 退出）。采用标准的 <strong>getmessage → 鼠标移动更新 hover → 点击分发</strong> 事件循环。</p>
+<p>点击"生成穿搭"时先检查 <code>allWardrobeItems</code> 是否为空，为空则弹窗提示而非进入穿搭页。</p>
+</div>
+
+<h3>10.2 电子衣柜 (GraphicsWardrobe)</h3>
+<div class="card">
+<p>每页显示 4 张衣物卡片（翻页按钮），卡片展示图片、名称、品类、尺寸、穿着次数、CPC（单次穿着成本）。底部四个按钮：上一页 / 下一页 / 添加衣物 / 返回。</p>
+<p>顶部统计栏显示：总件数 | 总价值 | 已穿着件数 | 最常穿衣物。</p>
+</div>
+
+<h3>10.3 穿搭预览 (GraphicsShowOutfit)</h3>
+<div class="card">
+<p>四张卡片（上衣/外套/下装/鞋子）各带"更换"按钮，点击弹出 <code>SelectMenu</code> 从该品类所有衣物中选择。底部评分条 + 保存搭配 / 返回按钮。保存时调用 <code>SaveOneRecord()</code>，返回 SAVED。</p>
+</div>
+
+<h3>10.4 搭配历史 (GraphicsShowHistory)</h3>
+<div class="card">
+<p>最多显示最近 6 条记录，每条显示日期和衣物列表。底部"清空历史"按钮（需确认）会同时清零所有衣物的 wearCount。点击其他区域或按任意键返回。</p>
+</div>
+
+<h3>10.5 数据分析 (GraphicsDataAnalysis)</h3>
+<div class="card">
+<p>顶部四张统计卡片：衣物总数 / 已穿着数 / 只买不穿数 / 平均 CPC。</p>
+<p>主体为排序列表，按穿着次数降序排列所有衣物，每行显示：排名、名称、品类、穿着次数、价格、CPC。支持鼠标滚轮滚动。0 次穿着的行以红色底色高亮。</p>
+</div>
+
+<!-- ========== 附录 ========== -->
+<h2>附录：关键函数索引</h2>
+<table>
+  <tr><th>函数</th><th>文件</th><th>用途</th></tr>
+  <tr><td>WinMain()</td><td>main_graphics.cpp</td><td>程序入口</td></tr>
+  <tr><td>LoadWardrobeFromFile()</td><td>file_io.cpp</td><td>解析 wardrobe_items.txt</td></tr>
+  <tr><td>SaveWardrobeItem()</td><td>file_io.cpp</td><td>追加衣物到文件和内存</td></tr>
+  <tr><td>RemoveWardrobeItem()</td><td>file_io.cpp</td><td>安全删除（临时文件策略）</td></tr>
+  <tr><td>LoadRecordFromFile()</td><td>file_io.cpp</td><td>解析 wear_record.txt</td></tr>
+  <tr><td>SaveOneRecord()</td><td>file_io.cpp</td><td>保存搭配 + 更新穿着次数</td></tr>
+  <tr><td>ComputeWardrobeWearCounts()</td><td>file_io.cpp</td><td>从历史记录重建穿着统计</td></tr>
+  <tr><td>BuildBackgroundMask()</td><td>matting.cpp</td><td>抠图核心算法</td></tr>
+  <tr><td>EstimateBorderBackground()</td><td>matting.cpp</td><td>四边采样估计背景色</td></tr>
+  <tr><td>ComputeGradientMagnitude()</td><td>matting.cpp</td><td>Sobel 边缘检测</td></tr>
+  <tr><td>KeepGarmentComponents()</td><td>matting.cpp</td><td>保留主要前景连通分量</td></tr>
+  <tr><td>RemoveCategoryArtifacts()</td><td>matting.cpp</td><td>裤装腿部分离</td></tr>
+  <tr><td>BuildCachedWardrobeRender()</td><td>matting.cpp</td><td>构建抠图缓存</td></tr>
+  <tr><td>DrawWardrobeImage()</td><td>matting.cpp</td><td>缓存式渲染入口</td></tr>
+  <tr><td>RgbToHsl()</td><td>scoring.cpp</td><td>RGB→HSL 色彩空间转换</td></tr>
+  <tr><td>ExtractDominantColor()</td><td>scoring.cpp</td><td>主色调提取</td></tr>
+  <tr><td>ColorHarmony()</td><td>scoring.cpp</td><td>两色协调度评分 (0-100)</td></tr>
+  <tr><td>CalculateColorScore()</td><td>scoring.cpp</td><td>穿搭整体色彩评分</td></tr>
+  <tr><td>CalculateProportionScore()</td><td>scoring.cpp</td><td>穿搭比例评分</td></tr>
+  <tr><td>DrawScoreBar()</td><td>scoring.cpp</td><td>评分条渲染</td></tr>
+  <tr><td>AddWardrobeItem()</td><td>screens.cpp</td><td>添加衣物表单（事件循环）</td></tr>
+  <tr><td>GraphicsWardrobe()</td><td>screens.cpp</td><td>电子衣柜页面</td></tr>
+  <tr><td>GraphicsShowOutfit()</td><td>screens.cpp</td><td>穿搭预览页面</td></tr>
+  <tr><td>GraphicsShowHistory()</td><td>screens.cpp</td><td>搭配历史页面</td></tr>
+  <tr><td>GraphicsDataAnalysis()</td><td>screens.cpp</td><td>数据分析页面</td></tr>
+  <tr><td>DrawGradientBackground()</td><td>graphics_core.cpp</td><td>渐变+星星背景</td></tr>
+  <tr><td>DrawRoundedButton()</td><td>ui_widgets.cpp</td><td>圆角按钮</td></tr>
+  <tr><td>SelectMenu()</td><td>ui_widgets.cpp</td><td>选项列表菜单</td></tr>
+</table>
+
+<footer>
+  智能穿搭助手 (Smart Outfit Assistant) — 代码详解文档 · 生成于 2026-06-17
+</footer>
+
+</div>
+</body>
+</html>
